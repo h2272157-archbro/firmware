@@ -1,30 +1,13 @@
-#include "CYD28_TouchscreenR.h"
 #include "core/powerSave.h"
 #include "core/utils.h"
 #include "hal/bright/bright.h"
 #include "hal/device.h"
-#include "hal/inputs/touch.h"
 #include <interface.h>
 
 #define BTN_ACT LOW
-#define BTN_PIN 0
-
-extern CYD28_TouchR touch; // defined by hal/inputs/touch.cpp
-
-static DeviceTouch touchCfg() {
-    DeviceTouch cfg;
-    // The XPT2046 reports landscape (rotation 1) coordinates
-    // rotation:        0      1      2      3
-    const bool swapXY[4] = {true, false, true, false};
-    const bool mirrorX[4] = {true, false, false, true};
-    const bool mirrorY[4] = {false, false, true, true};
-    for (int i = 0; i < 4; i++) {
-        cfg.SwapXY[i] = swapXY[i];
-        cfg.MirrorX[i] = mirrorX[i];
-        cfg.MirrorY[i] = mirrorY[i];
-    }
-    return cfg;
-}
+#define SEL_BTN 0   // Кнопка BOOT (ОК / Выбор)
+#define UP_BTN  33  // Вверх
+#define DW_BTN  14  // Вниз
 
 /***************************************************************************************
 ** Function name: _setup_gpio()
@@ -32,6 +15,10 @@ static DeviceTouch touchCfg() {
 ** Description:   initial setup for the device
 ***************************************************************************************/
 void _setup_gpio() {
+    pinMode(SEL_BTN, INPUT_PULLUP);
+    pinMode(UP_BTN, INPUT_PULLUP);
+    pinMode(DW_BTN, INPUT_PULLUP);
+
     bruceConfigPins.rotation = 1;
     bruceConfigPins.irTx = 2;
     bruceConfigPins.i2c_bus = {(gpio_num_t)21, (gpio_num_t)22}; // sda, scl (Grove)
@@ -52,11 +39,7 @@ void _setup_gpio() {
     }; // sck,miso,mosi,cs(ss),ce
     bruceConfigPins.SDCARD_bus = {
         (gpio_num_t)18, (gpio_num_t)19, (gpio_num_t)23, (gpio_num_t)12
-    }; // sck,miso,mosi,cs (shares VSPI bus with TFT/touch)
-
-    // Keep XPT2046 CS high until needed
-    pinMode(XPT2046_SPI_CONFIG_CS_GPIO_NUM, OUTPUT);
-    digitalWrite(XPT2046_SPI_CONFIG_CS_GPIO_NUM, HIGH);
+    }; // sck,miso,mosi,cs (shares VSPI bus with TFT)
 
     bruceConfig.colorInverted = 1;
 }
@@ -67,14 +50,6 @@ void _setup_gpio() {
 ** Description:   second stage gpio setup — runs AFTER tft.init()
 ***************************************************************************************/
 void _post_setup_gpio() {
-    // Initialize XPT2046 touch using hardware SPI (shares bus with display)
-    // Initialize XPT2046 touch using hardware SPI (shares bus with display)
-    if (!hal_touch_init(touchCfg(), 0, TFT_MOSI == CYD28_TouchR_MOSI)) {
-        Serial.println("[TOUCH] XPT2046 not started");
-    } else {
-        Serial.println("[TOUCH] XPT2046 started OK");
-    }
-
     // Backlight on
     hal_bright_attach(TFT_BL);
     hal_bright_set(TFT_BL, 100);
@@ -92,21 +67,27 @@ void _setBrightness(uint8_t brightval) { hal_bright_set(TFT_BL, brightval); }
 ** Handles the variables PrevPress, NextPress, SelPress, AnyKeyPress and EscPress
 **********************************************************************/
 void InputHandler(void) {
-    static long d_tmp = 0;
-    if (millis() - d_tmp > 200 || LongPress) {
-        BruceTouchPoint t;
-        if (hal_touch_read(touchCfg(), t)) {
-            d_tmp = millis();
-            hal_touch_apply(t);
-        }
-    }
-
     checkPowerSaveTime();
-    if (digitalRead(BTN_PIN) == BTN_ACT) {
+
+    if (digitalRead(SEL_BTN) == BTN_ACT) {
         if (!wakeUpScreen()) AnyKeyPress = true;
         SelPress = true;
         long tmp = millis();
-        while ((millis() - tmp) < 200 && digitalRead(BTN_PIN) == BTN_ACT);
+        while ((millis() - tmp) < 200 && digitalRead(SEL_BTN) == BTN_ACT);
+    }
+
+    if (digitalRead(UP_BTN) == BTN_ACT) {
+        if (!wakeUpScreen()) AnyKeyPress = true;
+        PrevPress = true;
+        long tmp = millis();
+        while ((millis() - tmp) < 200 && digitalRead(UP_BTN) == BTN_ACT);
+    }
+
+    if (digitalRead(DW_BTN) == BTN_ACT) {
+        if (!wakeUpScreen()) AnyKeyPress = true;
+        NextPress = true;
+        long tmp = millis();
+        while ((millis() - tmp) < 200 && digitalRead(DW_BTN) == BTN_ACT);
     }
 }
 
