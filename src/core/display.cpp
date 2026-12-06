@@ -77,6 +77,7 @@ void displayScrollingText(const String &text, Opt_Coord &coord, bool highlight) 
 ** Description:   Draw touch screen footer
 ***************************************************************************************/
 void TouchFooter(uint16_t color) {
+    return;
 #if defined(HAS_TOUCH)
     tft.drawRoundRect(
         BORDER_OFFSET_FROM_SCREEN_EDGE,
