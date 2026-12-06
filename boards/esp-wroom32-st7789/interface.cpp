@@ -18,7 +18,8 @@ void _setup_gpio() {
     pinMode(SEL_BTN, INPUT_PULLUP);
     pinMode(UP_BTN, INPUT_PULLUP);
     pinMode(DW_BTN, INPUT_PULLUP);
-
+    
+    bruceConfig.hideFooter = true;
     bruceConfigPins.rotation = 1;
     bruceConfigPins.irTx = 2;
     bruceConfigPins.i2c_bus = {(gpio_num_t)21, (gpio_num_t)22}; // sda, scl (Grove)
